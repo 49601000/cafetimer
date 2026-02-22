@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Café Seat Timer</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@400;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c0f;
+    --surface: #12161c;
+    --surface2: #1a1f28;
+    --border: #252c38;
+    --accent: #e8472a;
+    --accent-glow: rgba(232,71,42,0.35);
+    --active: #f5f5f0;
+    --muted: #3a4252;
+    --text: #c8cdd8;
+    --mono: 'Share Tech Mono', monospace;
+    --head: 'Bebas Neue', sans-serif;
+    --body: 'Noto Sans JP', sans-serif;
+    --warn: #f0a500;
+    --ok: #2ecc71;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body);
+    min-height: 100vh;
+    padding: 16px 12px 24px;
+    overflow-x: hidden;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    font-family: var(--head);
+    font-size: 28px;
+    letter-spacing: 3px;
+    color: var(--active);
+  }
+  .logo span { color: var(--accent); }
+
+  .time-setting {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 14px;
+  }
+
+  .time-setting label {
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .time-inputs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .time-inputs input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--active);
+    font-family: var(--mono);
+    font-size: 18px;
+    width: 44px;
+    text-align: center;
+    padding: 4px 2px;
+    outline: none;
+    -webkit-appearance: none;
+  }
+  .time-inputs input:focus { border-color: var(--accent); }
+
+  .time-sep {
+    font-family: var(--mono);
+    font-size: 18px;
+    color: var(--accent);
+  }
+
+  /* Timer Grid */
+  .timer-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .col-header {
+    display: grid;
+    grid-template-columns: 56px 1fr 1fr 1fr 80px;
+    gap: 6px;
+    padding: 0 4px;
+    margin-bottom: 2px;
+  }
+  .col-header span {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-align: center;
+  }
+  .col-header span:first-child { text-align: left; }
+
+  .timer-row {
+    display: grid;
+    grid-template-columns: 56px 1fr 1fr 1fr 80px;
+    gap: 6px;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 10px;
+    transition: border-color 0.3s, background 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .timer-row::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--muted);
+    border-radius: 12px 0 0 12px;
+    transition: background 0.3s;
+  }
+
+  .timer-row.running { border-color: rgba(232,71,42,0.3); }
+  .timer-row.running::before { background: var(--accent); }
+  .timer-row.warning { border-color: rgba(240,165,0,0.4); }
+  .timer-row.warning::before { background: var(--warn); }
+  .timer-row.expired { border-color: rgba(232,71,42,0.6); background: rgba(232,71,42,0.07); }
+  .timer-row.expired::before { background: var(--accent); }
+
+  .row-name {
+    font-family: var(--head);
+    font-size: 20px;
+    letter-spacing: 2px;
+    color: var(--active);
+    white-space: nowrap;
+  }
+
+  /* Start button */
+  .btn-start {
+    background: linear-gradient(135deg, #e8472a, #c43520);
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    font-family: var(--body);
+    font-size: 13px;
+    font-weight: 700;
+    padding: 10px 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 2px 12px var(--accent-glow);
+    letter-spacing: 0.5px;
+    width: 100%;
+  }
+
+  .btn-start.active {
+    background: linear-gradient(135deg, #2a8a5c, #1d6644);
+    box-shadow: 0 2px 12px rgba(46,204,113,0.3);
+    color: #fff;
+  }
+
+  .btn-start:active { transform: scale(0.96); }
+
+  /* Display */
+  .timer-display {
+    font-family: var(--mono);
+    font-size: 26px;
+    text-align: center;
+    color: var(--muted);
+    letter-spacing: 2px;
+    transition: color 0.3s;
+    padding: 4px 0;
+  }
+
+  .timer-row.running .timer-display { color: var(--active); }
+  .timer-row.warning .timer-display { color: var(--warn); }
+  .timer-row.expired .timer-display {
+    color: var(--accent);
+    animation: blink 0.8s step-end infinite;
+  }
+
+  @keyframes blink {
+    50% { opacity: 0.2; }
+  }
+
+  /* Status badge */
+  .timer-status {
+    font-size: 11px;
+    text-align: center;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 2px 0;
+  }
+  .timer-row.running .timer-status { color: rgba(46,204,113,0.8); }
+  .timer-row.warning .timer-status { color: var(--warn); }
+  .timer-row.expired .timer-status { color: var(--accent); }
+
+  /* Reset button */
+  .btn-reset {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    font-family: var(--body);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 10px 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+    width: 100%;
+    letter-spacing: 0.5px;
+  }
+
+  .btn-reset:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-reset:active { transform: scale(0.96); }
+
+  .btn-reset.active-reset {
+    border-color: var(--ok);
+    color: var(--ok);
+    box-shadow: 0 0 10px rgba(46,204,113,0.25);
+  }
+  .btn-reset.active-reset:hover { border-color: #27ae60; color: #27ae60; }
+
+  /* Global Reset */
+  .global-reset {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    text-align: center;
+  }
+
+  .btn-global-reset {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--muted);
+    font-family: var(--body);
+    font-size: 13px;
+    font-weight: 700;
+    padding: 12px 32px;
+    cursor: pointer;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    transition: all 0.3s;
+  }
+
+  .btn-global-reset:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 0 20px var(--accent-glow);
+  }
+
+  .btn-global-reset:active { transform: scale(0.97); }
+
+  /* Expired alarm */
+  .alarm-banner {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    background: var(--accent);
+    color: #fff;
+    text-align: center;
+    padding: 10px;
+    font-family: var(--head);
+    font-size: 18px;
+    letter-spacing: 3px;
+    z-index: 999;
+    animation: slideDown 0.3s ease;
+  }
+  @keyframes slideDown { from { transform: translateY(-100%); } }
+
+  .clock {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  @media (max-width: 400px) {
+    .timer-display { font-size: 22px; }
+    .row-name { font-size: 17px; }
+    .btn-start, .btn-reset { font-size: 11px; padding: 9px 2px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="alarm-banner" class="alarm-banner"></div>
+
+<header>
+  <div class="logo">CAFÉ <span>SEAT</span></div>
+  <div class="time-setting">
+    <label>制限時間</label>
+    <div class="time-inputs">
+      <input type="number" id="set-min" value="90" min="0" max="999" maxlength="3">
+      <span class="time-sep">:</span>
+      <input type="number" id="set-sec" value="00" min="0" max="59" maxlength="2">
+    </div>
+  </div>
+  <div class="clock" id="clock">--:--:--</div>
+</header>
+
+<div class="col-header">
+  <span>座席</span>
+  <span>開始</span>
+  <span>残り時間</span>
+  <span>状態</span>
+  <span>リセット</span>
+</div>
+
+<div class="timer-grid" id="timer-grid"></div>
+
+<div class="global-reset">
+  <button class="btn-global-reset" onclick="globalReset()">⟳ 全体リセット</button>
+</div>
+
+<script>
+const SEATS = ['①','②','③','④','⑤','左','中','右'];
+const SAVE_KEY = 'cafe_timers_v2';
+
+let timers = [];
+let clockInterval;
+let workerBlob;
+
+// バックグラウンド対応: visibilitychange でズレを補正
+function loadState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (saved && saved.length === 8) return saved;
+  } catch(e) {}
+  return SEATS.map(() => ({ running: false, remaining: null, startedAt: null, totalMs: null }));
+}
+
+function saveState() {
+  const now = Date.now();
+  const data = timers.map(t => {
+    if (t.running && t.startedAt) {
+      const elapsed = now - t.startedAt;
+      const remaining = Math.max(0, t.totalMs - elapsed);
+      return { running: remaining > 0, remaining, startedAt: t.startedAt, totalMs: t.totalMs };
+    }
+    return { running: false, remaining: t.remaining, startedAt: null, totalMs: t.totalMs };
+  });
+  localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+}
+
+function getDefaultMs() {
+  const m = parseInt(document.getElementById('set-min').value) || 90;
+  const s = parseInt(document.getElementById('set-sec').value) || 0;
+  return (m * 60 + s) * 1000;
+}
+
+function formatTime(ms) {
+  if (ms === null) return '--:--';
+  const total = Math.ceil(ms / 1000);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+function getRemaining(t) {
+  if (!t.running || !t.startedAt) return t.remaining;
+  const elapsed = Date.now() - t.startedAt;
+  return Math.max(0, t.totalMs - elapsed);
+}
+
+function buildGrid() {
+  const grid = document.getElementById('timer-grid');
+  grid.innerHTML = '';
+  SEATS.forEach((name, i) => {
+    const row = document.createElement('div');
+    row.className = 'timer-row';
+    row.id = `row-${i}`;
+    row.innerHTML = `
+      <div class="row-name">${name}</div>
+      <button class="btn-start" id="btn-start-${i}" onclick="toggleTimer(${i})">開始</button>
+      <div class="timer-display" id="display-${i}">--:--</div>
+      <div class="timer-status" id="status-${i}">待機中</div>
+      <button class="btn-reset" id="btn-reset-${i}" onclick="resetTimer(${i})">リセット</button>
+    `;
+    grid.appendChild(row);
+  });
+}
+
+function updateRow(i) {
+  const t = timers[i];
+  const row = document.getElementById(`row-${i}`);
+  const display = document.getElementById(`display-${i}`);
+  const status = document.getElementById(`status-${i}`);
+  const startBtn = document.getElementById(`btn-start-${i}`);
+
+  const rem = getRemaining(t);
+  const totalMs = t.totalMs || getDefaultMs();
+  const pct = rem !== null ? rem / totalMs : 1;
+
+  // State classes
+  row.classList.remove('running','warning','expired');
+  if (t.running && rem !== null && rem > 0) {
+    if (pct <= 0.15) row.classList.add('warning');
+    else row.classList.add('running');
+  } else if (rem === 0) {
+    row.classList.add('expired');
+  }
+
+  // Display
+  if (!t.running && rem === null) {
+    display.textContent = '--:--';
+  } else {
+    display.textContent = formatTime(rem);
+  }
+
+  // Status
+  if (!t.running && rem === null) {
+    status.textContent = '待機中';
+  } else if (t.running && rem > 0) {
+    status.textContent = pct <= 0.15 ? 'まもなく終了' : '着席中';
+  } else if (rem === 0) {
+    status.textContent = '時間超過！';
+  } else {
+    status.textContent = '停止中';
+  }
+
+  // Reset button color
+  const resetBtn = document.getElementById(`btn-reset-${i}`);
+  if (rem !== null) {
+    resetBtn.classList.add('active-reset');
+  } else {
+    resetBtn.classList.remove('active-reset');
+  }
+
+  // Start button
+  if (t.running) {
+    startBtn.textContent = '停止';
+    startBtn.classList.add('active');
+  } else {
+    startBtn.textContent = '開始';
+    startBtn.classList.remove('active');
+  }
+}
+
+function toggleTimer(i) {
+  const t = timers[i];
+  if (t.running) {
+    // Stop
+    const rem = getRemaining(t);
+    t.remaining = rem;
+    t.running = false;
+    t.startedAt = null;
+  } else {
+    // Start
+    if (t.remaining === null || t.remaining === 0) {
+      t.totalMs = getDefaultMs();
+      t.remaining = t.totalMs;
+    }
+    t.running = true;
+    t.startedAt = Date.now() - (t.totalMs - t.remaining);
+  }
+  updateRow(i);
+  saveState();
+}
+
+function resetTimer(i) {
+  timers[i] = { running: false, remaining: null, startedAt: null, totalMs: null };
+  updateRow(i);
+  saveState();
+}
+
+function globalReset() {
+  if (!confirm('全タイマーをリセットしますか？')) return;
+  timers = SEATS.map(() => ({ running: false, remaining: null, startedAt: null, totalMs: null }));
+  SEATS.forEach((_, i) => updateRow(i));
+  saveState();
+  document.getElementById('alarm-banner').style.display = 'none';
+}
+
+function tick() {
+  let anyExpired = false;
+  const expiredNames = [];
+
+  SEATS.forEach((name, i) => {
+    const t = timers[i];
+    if (t.running) {
+      const rem = getRemaining(t);
+      if (rem === 0) {
+        t.running = false;
+        t.remaining = 0;
+        t.startedAt = null;
+        expiredNames.push(name);
+        anyExpired = true;
+      }
+    }
+    updateRow(i);
+  });
+
+  if (expiredNames.length > 0) {
+    const banner = document.getElementById('alarm-banner');
+    banner.textContent = `⏰ 時間終了: ${expiredNames.join(' ')} — お声がけください`;
+    banner.style.display = 'block';
+    saveState();
+    setTimeout(() => { banner.style.display = 'none'; }, 6000);
+  }
+}
+
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  const s = String(now.getSeconds()).padStart(2,'0');
+  document.getElementById('clock').textContent = `${h}:${m}:${s}`;
+}
+
+// Restore from localStorage
+function restoreState() {
+  const saved = loadState();
+  const now = Date.now();
+  timers = saved.map(s => {
+    if (s.running && s.startedAt) {
+      const elapsed = now - s.startedAt;
+      const remaining = Math.max(0, s.totalMs - elapsed);
+      return {
+        running: remaining > 0,
+        remaining: remaining > 0 ? remaining : 0,
+        startedAt: remaining > 0 ? s.startedAt : null,
+        totalMs: s.totalMs
+      };
+    }
+    return { running: false, remaining: s.remaining, startedAt: null, totalMs: s.totalMs };
+  });
+}
+
+// Visibility API: recalculate on return
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    restoreState();
+    SEATS.forEach((_, i) => updateRow(i));
+  }
+});
+
+// Input validation
+document.getElementById('set-min').addEventListener('change', function() {
+  this.value = Math.max(0, Math.min(999, parseInt(this.value) || 0));
+});
+document.getElementById('set-sec').addEventListener('change', function() {
+  this.value = String(Math.max(0, Math.min(59, parseInt(this.value) || 0))).padStart(2,'0');
+});
+
+// Init
+buildGrid();
+restoreState();
+SEATS.forEach((_, i) => updateRow(i));
+
+setInterval(tick, 500);
+setInterval(updateClock, 1000);
+setInterval(saveState, 5000);
+updateClock();
+</script>
+</body>
+</html>
